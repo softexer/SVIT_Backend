@@ -52,8 +52,7 @@ module.exports.signup = async function signup(req, res) {
 
 module.exports.studentsignup = async function studentsignup(req, res) {
     try {
-        // var params = req.body;
-        var params = JSON.parse(req.body.studentData);
+         var params = req.body;
         if (params == undefined) {
             return res.json({ response: 0, message: "Please pass user request data" })
         }
@@ -62,7 +61,7 @@ module.exports.studentsignup = async function studentsignup(req, res) {
             res.statusCode = 400;
             return res.json({ response: 0, message: result.error.details[0].message })
         }
-        if (req.files != null) {
+     //   if (req.files != null) {
             var mobileNumberChecks = [{ studentMobileNumber: params.studentMobileNumber }];
             if (params.fatherMobileNumber) {
                 mobileNumberChecks.push({ fatherMobileNumber: params.fatherMobileNumber });
@@ -72,17 +71,17 @@ module.exports.studentsignup = async function studentsignup(req, res) {
                 return res.json({ response: 0, message: "Already registered this mobile number" })
             } else {
 
-                var imgfiles = req.files.image;
-                var imgfilenames = imgfiles.name;
-                if (imgfilenames) {
+                // var imgfiles = req.files.image;
+                // var imgfilenames = imgfiles.name;
+                // if (imgfilenames) {
 
-                }
-                var date = new Date().getTime().toString();
-                var pathfile = './public/images/phots/' + '@SVIT@' + imgfilenames;
-                var dbpath = '/images/phots/' + '@SVIT@' + imgfilenames;
-                imgfiles.mv(pathfile, (fileError) => {
+                // }
+                // var date = new Date().getTime().toString();
+                // var pathfile = './public/images/phots/' + '@SVIT@' + imgfilenames;
+                // var dbpath = '/images/phots/' + '@SVIT@' + imgfilenames;
+                // imgfiles.mv(pathfile, (fileError) => {
 
-                })
+                // })
                 var userIDData = "svit" + "@" + new Date().getTime();
                 const hallTicketNo = await generateHallTicketNumber();
                 var insertadmin = await studentModel.insertMany([{
@@ -114,7 +113,7 @@ module.exports.studentsignup = async function studentsignup(req, res) {
                     district: params.district,
 
                     // Passport Photo
-                    passportSizePhoto: dbpath,
+                    // passportSizePhoto: dbpath,
 
                     // Hall Ticket
                     hallTicketNumber: hallTicketNo,
@@ -128,9 +127,9 @@ module.exports.studentsignup = async function studentsignup(req, res) {
                     return res.json({ response: 3, message: "User signup successfully", password: params.dob, userID: userIDData })
                 }
             }
-        } else {
-            return res.json({ response: 0, message: "Please upload passport size photo" })
-        }
+        // } else {
+        //     return res.json({ response: 0, message: "Please upload passport size photo" })
+        // }
     } catch (error) {
         console.log("try catch error", error);
         return res.json({ response: 0, message: "Something went to wrong" })
