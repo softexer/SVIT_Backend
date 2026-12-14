@@ -8,17 +8,17 @@ var CustomerSchema = new schema({
         index: true,
         unique: true
     },
-    firstName: {
+    studentName: {
         type: String,
         required: false,
         default: ''
     },
-    lastName: {
-        type: String,
-        required: false,
-        default: ''
-    },
-    fatcherName: {
+    // lastName: {
+    //     type: String,
+    //     required: false,
+    //     default: ''
+    // },
+    fatherName: {
         type: String,
         required: false,
         default: ''

@@ -15,6 +15,15 @@ app.post('/signup', async (req, res) => {
     customerSignup.signup(req, res)
 })
 
+app.post('/studentsignup', async (req, res) => {
+    customerSignup.studentsignup(req, res)
+})
+
+app.post(
+    "/downloadHallTicket",
+    customerSignup.downloadHallTicket
+);
+
 app.post('/login', async (req, res) => {
     customerlogin.login(req, res)
 })
