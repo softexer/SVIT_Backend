@@ -124,7 +124,7 @@ module.exports.studentsignup = async function studentsignup(req, res) {
                 if (insertadmin.length == 0) {
                     return res.json({ response: 0, message: "User signup failed" })
                 } else {
-                    return res.json({ response: 3, message: "User signup successfully", password: params.dob, userID: userIDData })
+                    return res.json({ response: 3, message: "User signup successfully", password: params.dob, userID: userIDData,studentMobilenumber: params.studentMobileNumber, dateOfBirth: params.dateOfBirth, hallTicketNumber: hallTicketNo })
                 }
             }
         // } else {
