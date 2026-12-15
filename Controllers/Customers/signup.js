@@ -144,254 +144,297 @@ const PDFDocument = require("pdfkit");
 // Change this path to where your student model is
 
 exports.downloadHallTicket = async (req, res) => {
-    try {
-        const { studentMobileNumber, dateOfBirth } = req.body;
+  const fs = require("fs");
+const path = require("path");
 
-        // 1. Validation
-        if (!studentMobileNumber || !dateOfBirth) {
-            return res.status(400).json({
-                result: false,
-                message: "Student Mobile Number and Date of Birth are required"
-            });
-        }
+// Escape user data before putting it into HTML
+const esc = (v) =>
+    String(v ?? "-")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 
-        // 2. Find Student
-        const student = await studentModel.findOne({
-            studentMobileNumber: studentMobileNumber,
-            dateOfBirth: dateOfBirth
-        }).lean();
+// Convert a local image file to a data URI
+const imageToDataUri = (filePath) => {
+    const ext = path.extname(filePath).toLowerCase();
+    const mime =
+        ext === ".png" ? "image/png" :
+        ext === ".webp" ? "image/webp" :
+        "image/jpeg";
+    return `data:${mime};base64,${fs.readFileSync(filePath).toString("base64")}`;
+};
 
-        if (!student) {
-            return res.status(404).json({
-                result: false,
-                message: "Invalid Mobile Number or Date of Birth"
-            });
-        }
+try {
+    const { studentMobileNumber, dateOfBirth } = req.body;
 
-        // 3. Resolve Student Photo
-        let photoPath = null;
-
-        if (student.passportSizePhoto) {
-            const dbPhotoPath = student.passportSizePhoto.replace(/\\/g, "/");
-            const photoFileName = path.basename(dbPhotoPath);
-
-            const possiblePaths = [
-                path.join(process.cwd(), "images", "phots", photoFileName),
-                path.join(process.cwd(), "public", "images", "phots", photoFileName)
-            ];
-
-            for (const filePath of possiblePaths) {
-                if (fs.existsSync(filePath)) {
-                    photoPath = filePath;
-                    break;
-                }
-            }
-        }
-
-        // 4. Create PDF
-        const doc = new PDFDocument({
-            size: "A4",
-            margin: 25
+    // 1. Validation
+    if (!studentMobileNumber || !dateOfBirth) {
+        return res.status(400).json({
+            result: false,
+            message: "Student Mobile Number and Date of Birth are required"
         });
+    }
 
-        const fileName = `${student.hallTicketNumber || "HallTicket"}.pdf`;
+    // 2. Find Student
+    const student = await studentModel.findOne({
+        studentMobileNumber,
+        dateOfBirth
+    }).lean();
 
-        res.setHeader("Content-Type", "application/pdf");
-        res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    if (!student) {
+        return res.status(404).json({
+            result: false,
+            message: "Invalid Mobile Number or Date of Birth"
+        });
+    }
 
-        doc.pipe(res);
+    // 3. Resolve Student Photo
+    let photoSrc = null;
 
-        // Outer Border
-        doc.rect(20, 20, 555, 802).lineWidth(2).stroke("#000000");
-        doc.rect(28, 28, 539, 786).lineWidth(1).stroke("#000000");
+    if (student.passportSizePhoto) {
+        const dbPhotoPath = student.passportSizePhoto.replace(/\\/g, "/");
+        const photoFileName = path.basename(dbPhotoPath);
 
-        // Header
-        doc.rect(35, 35, 525, 105).fill("#203F8C");
-
-        doc.fillColor("#FFFFFF")
-            .font("Helvetica-Bold")
-            .fontSize(18)
-            .text("SLN FOUNDATION SCHOLARSHIP TEST - 2026", 45, 55, {
-                width: 505,
-                align: "center"
-            });
-
-        doc.font("Helvetica")
-            .fontSize(11)
-            .text(
-                "EXAMINATION CENTER: SVIT (Sri Venkateswara Institute of Technology)",
-                45, 87,
-                { width: 505, align: "center" }
-            );
-
-        doc.fontSize(11)
-            .text("HALL TICKET / ADMIT CARD (INTERMEDIATE 2ND YEAR)", 45, 112, {
-                width: 505,
-                align: "center"
-            });
-
-        // 5. Exam Details
-        doc.rect(48, 155, 499, 48).fillAndStroke("#EEF4FF", "#9CB8D8");
-
-        doc.fillColor("#333333").font("Helvetica").fontSize(9);
-
-        doc.text("TEST DATE", 55, 166, { width: 145, align: "center" });
-        doc.text("EXAM TIME", 215, 166, { width: 145, align: "center" });
-        doc.text("ROOM NUMBER", 390, 166, { width: 145, align: "center" });
-
-        doc.fontSize(11).font("Helvetica-Bold");
-
-        doc.text("19-12-2026", 55, 181, { width: 145, align: "center" });
-        doc.text("10:00 AM - 01:00 PM", 215, 181, { width: 145, align: "center" });
-
-        doc.fillColor("#C03950")
-            .text("BLOCK-A / ROOM 204", 390, 181, { width: 145, align: "center" });
-
-        // 6. Student Details
-        const details = [
-            ["Hall Ticket Number", student.hallTicketNumber],
-            ["Registration Number", student.userID || "-"],
-            ["Student Name", student.studentName],
-            ["Father's Name", student.fatherName],
-            ["Mother's Name", student.motherName],
-            ["Date of Birth", student.dateOfBirth],
-            ["Inter Branch", student.interBranch],
-            ["Inter College", student.interCollegeName],
-            ["Mobile Number", student.studentMobileNumber],
-            [
-                "Address",
-                [
-                    student.doorNumber,
-                    student.street,
-                    student.landmark,
-                    student.village,
-                    student.mandal,
-                    student.district
-                ].filter(Boolean).join(", ")
-            ]
+        const possiblePaths = [
+            path.join(process.cwd(), "images", "phots", photoFileName),
+            path.join(process.cwd(), "public", "images", "phots", photoFileName)
         ];
 
-        let y = 230;
-
-        details.forEach(([label, value]) => {
-            doc.fillColor("#333333")
-                .font("Helvetica")
-                .fontSize(10)
-                .text(label + ":", 48, y, { width: 125 });
-
-            doc.fillColor("#111111")
-                .font("Helvetica-Bold")
-                .fontSize(10)
-                .text(String(value || "-"), 175, y, { width: 235, height: 35 });
-
-            doc.moveTo(48, y + 23)
-                .lineTo(547, y + 23)
-                .lineWidth(0.4)
-                .strokeColor("#DDDDDD")
-                .stroke();
-
-            y += 38;
-        });
-
-        // 7. Passport Photo Box (3.5 cm x 4.5 cm ratio, photo fills the box)
-        const PHOTO_W = 100;
-        const PHOTO_H = 129;
-        const PHOTO_X = 547 - PHOTO_W;
-        const PHOTO_Y = 215;
-
-        let photoDrawn = false;
-
-        if (photoPath) {
-            try {
-                doc.save();
-                doc.rect(PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H).clip(); // crop outside the box
-                doc.image(photoPath, PHOTO_X, PHOTO_Y, {
-                    cover: [PHOTO_W, PHOTO_H],
-                    align: "center",
-                    valign: "center"
-                });
-                doc.restore();
-                photoDrawn = true;
-            } catch (imageError) {
-                doc.restore();
-                // PDFKit supports only JPG / JPEG / PNG
-                console.error("PDF Image Error:", imageError.message);
+        for (const filePath of possiblePaths) {
+            if (fs.existsSync(filePath)) {
+                try {
+                    photoSrc = imageToDataUri(filePath);
+                } catch (e) {
+                    console.error("Photo read error:", e.message);
+                }
+                break;
             }
         }
-
-        // Thin border drawn after the photo so it sits on the photo edge
-        doc.rect(PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H)
-            .lineWidth(0.75)
-            .strokeColor("#333333")
-            .stroke();
-
-        if (!photoDrawn) {
-            doc.fontSize(9)
-                .fillColor("#555555")
-                .font("Helvetica")
-                .text(
-                    photoPath
-                        ? "PHOTO NOT AVAILABLE"
-                        : "AFFIX RECENT\nPASSPORT SIZE\nPHOTOGRAPH\n\n(3.5 cm x 4.5 cm)",
-                    PHOTO_X, PHOTO_Y + 45,
-                    { width: PHOTO_W, align: "center" }
-                );
-        }
-
-        doc.font("Helvetica-Bold")
-            .fontSize(9)
-            .fillColor("#C03950")
-            .text("Self-Attested Across", PHOTO_X - 10, PHOTO_Y + PHOTO_H + 6, {
-                width: PHOTO_W + 20,
-                align: "center"
-            });
-
-        // 8. Important Instructions
-        doc.rect(48, 635, 499, 125).fillAndStroke("#F5F8FC", "#B8C9D9");
-
-        doc.fillColor("#333333")
-            .font("Helvetica-Bold")
-            .fontSize(10)
-            .text("IMPORTANT INSTRUCTIONS FOR CANDIDATES:", 60, 647);
-
-        doc.font("Helvetica").fontSize(9);
-
-        doc.text(
-            "1. Report at SVIT Exam Center by 09:15 AM on 19-12-2026 (Gates close at 09:45 AM).",
-            60, 670, { width: 470 }
-        );
-        doc.text(
-            "2. Affix recent passport photograph (3.5 cm x 4.5 cm) in the box above and bring College ID / Aadhaar.",
-            60, 695, { width: 470 }
-        );
-        doc.text(
-            "3. Bring blue/black ballpoint pen. Electronic gadgets, calculators, and mobile phones are prohibited.",
-            60, 720, { width: 470 }
-        );
-
-        // 9. Signature
-        doc.font("Helvetica-Bold")
-            .fontSize(9)
-            .text("Controller of Examinations", 380, 775, { width: 160, align: "right" });
-
-        doc.text("SLN Foundation & SVIT", 380, 788, { width: 160, align: "right" });
-
-        // 10. Finish PDF
-        doc.end();
-
-    } catch (error) {
-        console.error("Hall Ticket PDF Error:", error);
-
-        if (!res.headersSent) {
-            return res.status(500).json({
-                result: false,
-                message: "Unable to generate Hall Ticket",
-                error: error.message
-            });
-        }
-
-        res.destroy(error);
     }
+
+    // 4. Student details
+    const address = [
+        student.doorNumber,
+        student.street,
+        student.landmark,
+        student.village,
+        student.mandal,
+        student.district
+    ].filter(Boolean).join(", ");
+
+    const details = [
+        ["Hall Ticket Number", student.hallTicketNumber],
+        ["Registration Number", student.userID || "-"],
+        ["Student Name", student.studentName],
+        ["Father's Name", student.fatherName],
+        ["Mother's Name", student.motherName],
+        ["Date of Birth", student.dateOfBirth],
+        ["Inter Branch", student.interBranch],
+        ["Inter College", student.interCollegeName],
+        ["Mobile Number", student.studentMobileNumber],
+        ["Address", address]
+    ];
+
+    const rowsHtml = details
+        .map(([label, value]) => `
+            <div class="row">
+                <div class="label">${esc(label)}:</div>
+                <div class="value">${esc(value || "-")}</div>
+            </div>`)
+        .join("");
+
+    const photoHtml = photoSrc
+        ? `<img src="${photoSrc}" alt="Student Photo" />`
+        : `<div class="photo-placeholder">AFFIX RECENT<br>PASSPORT SIZE<br>PHOTOGRAPH<br><br>(3.5 cm x 4.5 cm)</div>`;
+
+    // 5. Build HTML
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(student.hallTicketNumber || "Hall Ticket")}</title>
+<style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        background: #e9ecf1;
+        font-family: Helvetica, Arial, sans-serif;
+        color: #333;
+    }
+    .toolbar { text-align: center; padding: 12px; }
+    .toolbar button {
+        background: #203F8C; color: #fff; border: 0;
+        padding: 10px 24px; font-size: 14px; border-radius: 4px; cursor: pointer;
+    }
+    .page {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 0 auto 20px;
+        background: #fff;
+        padding: 6mm;
+    }
+    .outer {
+        border: 2px solid #000;
+        padding: 3px;
+        min-height: calc(297mm - 12mm);
+    }
+    .inner {
+        border: 1px solid #000;
+        padding: 8px;
+        min-height: calc(297mm - 12mm - 10px);
+        position: relative;
+    }
+    .header {
+        background: #203F8C;
+        color: #fff;
+        text-align: center;
+        padding: 18px 10px;
+    }
+    .header h1 { margin: 0 0 12px; font-size: 18px; }
+    .header p { margin: 0 0 10px; font-size: 11px; }
+    .header p:last-child { margin: 0; }
+
+    .exam {
+        margin: 14px 8px 0;
+        background: #EEF4FF;
+        border: 1px solid #9CB8D8;
+        display: flex;
+        text-align: center;
+        padding: 8px 0;
+    }
+    .exam div { flex: 1; }
+    .exam small { display: block; font-size: 9px; margin-bottom: 4px; }
+    .exam b { font-size: 11px; color: #111; }
+    .exam b.room { color: #C03950; }
+
+    .main { position: relative; margin: 18px 8px 0; min-height: 400px; }
+    .row {
+        display: flex;
+        padding: 9px 0;
+        border-bottom: 0.4px solid #ddd;
+        font-size: 10px;
+        width: calc(100% - 115px);
+        min-height: 38px;
+    }
+    .row .label { width: 125px; flex-shrink: 0; }
+    .row .value { font-weight: bold; color: #111; flex: 1; word-break: break-word; }
+
+    .photo-wrap {
+        position: absolute;
+        top: -15px; right: 0;
+        width: 100px;
+        text-align: center;
+    }
+    .photo-box {
+        width: 100px; height: 129px;
+        border: 0.75px solid #333;
+        overflow: hidden;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .photo-placeholder {
+        font-size: 9px; color: #555;
+        padding-top: 40px; text-align: center;
+    }
+    .self-attest {
+        margin-top: 6px;
+        font-size: 9px; font-weight: bold; color: #C03950;
+    }
+
+    .instructions {
+        margin: 14px 8px 0;
+        background: #F5F8FC;
+        border: 1px solid #B8C9D9;
+        padding: 12px;
+        font-size: 9px;
+    }
+    .instructions h3 { margin: 0 0 10px; font-size: 10px; }
+    .instructions p { margin: 0 0 12px; line-height: 1.4; }
+
+    .sign {
+        margin: 12px 8px 0;
+        text-align: right;
+        font-size: 9px;
+        font-weight: bold;
+        line-height: 1.5;
+    }
+
+    @media print {
+        body { background: #fff; }
+        .toolbar { display: none; }
+        .page { margin: 0; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+</head>
+<body>
+    <div class="toolbar">
+        <button onclick="window.print()">Print / Save as PDF</button>
+    </div>
+
+    <div class="page">
+        <div class="outer">
+            <div class="inner">
+
+                <div class="header">
+                    <h1>SLN FOUNDATION SCHOLARSHIP TEST - 2026</h1>
+                    <p>EXAMINATION CENTER: SVIT (Sri Venkateswara Institute of Technology)</p>
+                    <p>HALL TICKET / ADMIT CARD (INTERMEDIATE 2ND YEAR)</p>
+                </div>
+
+                <div class="exam">
+                    <div><small>TEST DATE</small><b>19-12-2026</b></div>
+                    <div><small>EXAM TIME</small><b>10:00 AM - 01:00 PM</b></div>
+                    <div><small>ROOM NUMBER</small><b class="room">BLOCK-A / ROOM 204</b></div>
+                </div>
+
+                <div class="main">
+                    ${rowsHtml}
+
+                    <div class="photo-wrap">
+                        <div class="photo-box">${photoHtml}</div>
+                        <div class="self-attest">Self-Attested Across</div>
+                    </div>
+                </div>
+
+                <div class="instructions">
+                    <h3>IMPORTANT INSTRUCTIONS FOR CANDIDATES:</h3>
+                    <p>1. Report at SVIT Exam Center by 09:15 AM on 19-12-2026 (Gates close at 09:45 AM).</p>
+                    <p>2. Affix recent passport photograph (3.5 cm x 4.5 cm) in the box above and bring College ID / Aadhaar.</p>
+                    <p>3. Bring blue/black ballpoint pen. Electronic gadgets, calculators, and mobile phones are prohibited.</p>
+                </div>
+
+                <div class="sign">
+                    Controller of Examinations<br>
+                    SLN Foundation &amp; SVIT
+                </div>
+
+            </div>
+        </div>
+    </div>
+</body>
+</html>`;
+
+    // 6. Send HTML
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.status(200).send(html);
+
+} catch (error) {
+    console.error("Hall Ticket HTML Error:", error);
+
+    if (!res.headersSent) {
+        return res.status(500).json({
+            result: false,
+            message: "Unable to generate Hall Ticket",
+            error: error.message
+        });
+    }
+
+    res.destroy(error);
+}
 };
 
 
