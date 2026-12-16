@@ -386,9 +386,9 @@ try {
                 </div>
 
                 <div class="exam">
-                    <div><small>TEST DATE</small><b>19-12-2026</b></div>
+                    <div><small>TEST DATE</small><b>26-12-2026</b></div>
                     <div><small>EXAM TIME</small><b>10:00 AM - 01:00 PM</b></div>
-                    <div><small>ROOM NUMBER</small><b class="room">BLOCK-A / ROOM 204</b></div>
+                    <div><small>ROOM NUMBER</small><b class="room">BLOCK-A </b></div>
                 </div>
 
                 <div class="main">
@@ -402,7 +402,7 @@ try {
 
                 <div class="instructions">
                     <h3>IMPORTANT INSTRUCTIONS FOR CANDIDATES:</h3>
-                    <p>1. Report at SVIT Exam Center by 09:15 AM on 19-12-2026 (Gates close at 09:45 AM).</p>
+                    <p>1. Report at SVIT Exam Center by 09:15 AM on 26-12-2026 (Gates close at 09:45 AM).</p>
                     <p>2. Affix recent passport photograph (3.5 cm x 4.5 cm) in the box above and bring College ID / Aadhaar.</p>
                     <p>3. Bring blue/black ballpoint pen. Electronic gadgets, calculators, and mobile phones are prohibited.</p>
                 </div>
