@@ -14,9 +14,11 @@ module.exports.login = async function login(req, res) {
             res.statusCode = 400;
             return res.json({ response: 0, message: result.error.details[0].message })
         }
-        var Json_Token = jsonwebtoken.sign(
-            {}, config.secretkey
-        )
+        // var Json_Token = jsonwebtoken.sign(
+        //     {}, config.secretkey
+        // )
+
+        var Json_Token = " " ;
         var checkingAdmin_userID = await customerModel.findOne({
             $or: [{
                 userID: params.userID
